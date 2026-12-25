@@ -1,0 +1,22 @@
+# Build output
+/shapes
+run.log
+imgui.ini
+
+# Editor
+.vscode/
+
+# Dear ImGui vendored copy: only core + GLFW/OpenGL3 backends are used.
+# Everything else from the upstream clone stays local.
+imgui/.git/
+imgui/examples/
+imgui/docs/
+imgui/misc/
+imgui/.github/
+imgui/.gitignore
+imgui/.gitattributes
+imgui/.editorconfig
+imgui/backends/*
+!imgui/backends/imgui_impl_glfw.*
+!imgui/backends/imgui_impl_opengl3*
+imgui/imgui_demo.cpp
