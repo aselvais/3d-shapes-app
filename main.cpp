@@ -16,11 +16,14 @@
 #include <OpenGL/gl3.h>
 #include <GLFW/glfw3.h>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <random>
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <fstream>
 #include "imgui.h"
 #include "backends/imgui_impl_glfw.h"
 #include "backends/imgui_impl_opengl3.h"
@@ -663,12 +666,69 @@ static void drawUI(){
     ImGui::End();
 }
 
-int main(){
+// ---------------- demo screenshot scene ----------------
+// ./shapes --screenshot screenshot.bmp
+// Spawns a curated scene (all primitives, all textures, 3 lights),
+// renders one frame and writes it as a 24-bit BMP (convert with `sips`).
+static void buildDemoScene(){
+    lights.clear();
+    lights.push_back(Light{{5, 6, 4},   {1, 1, 1},          2.0f, true}); // white key
+    lights.push_back(Light{{-6, 3.5f, -3}, {1.0f, 0.6f, 0.25f}, 1.6f, true}); // warm orange
+    lights.push_back(Light{{-3, 3, 5},  {0.3f, 0.6f, 1.0f},  1.4f, true}); // blue fill
+    selectedLight = 0;
+    shapes.clear(); selected = -1;
+    static const Vec3 colors[5] = {{1,0.35f,0.3f},{0.35f,0.8f,1.0f},{1.0f,0.85f,0.3f},{0.5f,1.0f,0.45f},{0.85f,0.45f,1.0f}};
+    int n = 0;
+    for(int row=0; row<3; row++){
+        for(int col=0; col<5; col++){
+            Shape s;
+            s.kind = (row*5+col) % 5;
+            s.mesh = meshes[s.kind]; s.name = kNames[s.kind];
+            s.texture = 1 + ((row*5+col) % 5); // cycle all 5 real textures
+            s.pos = { -4.2f + col*2.1f, 0.15f, -2.6f + row*2.6f };
+            s.color = colors[n % 5];
+            s.rotX = 0.25f * ((n % 3) - 1);
+            s.rotY = 0.5f * (n % 4) - 0.75f;
+            s.scale = 1.0f + 0.15f * (n % 2);
+            shapes.push_back(s); n++;
+        }
+    }
+    selected = 0;
+}
+static bool writeBMP(const char* path, int w, int h, const unsigned char* rgb){
+    // rgb is glReadPixels output: rows bottom-to-top, RGB triplets.
+    std::ofstream out(path, std::ios::binary);
+    if(!out) return false;
+    int rowSize = (w*3 + 3) & ~3;
+    uint32_t dataSize = (uint32_t)rowSize * h;
+    uint32_t fileSize = 54 + dataSize;
+    unsigned char hdr[54] = {};
+    hdr[0]='B'; hdr[1]='M';
+    std::memcpy(hdr+2, &fileSize, 4);
+    uint32_t off = 54; std::memcpy(hdr+10, &off, 4);
+    uint32_t dib = 40; std::memcpy(hdr+14, &dib, 4);
+    std::memcpy(hdr+18, &w, 4);
+    std::memcpy(hdr+22, &h, 4);
+    uint16_t planes=1, bpp=24; std::memcpy(hdr+26,&planes,2); std::memcpy(hdr+28,&bpp,2);
+    std::memcpy(hdr+34, &dataSize, 4);
+    out.write((const char*)hdr, 54);
+    std::vector<unsigned char> pad(rowSize - w*3, 0);
+    for(int y=0; y<h; y++){
+        out.write((const char*)rgb + (size_t)y*w*3, w*3);
+        if(!pad.empty()) out.write((const char*)pad.data(), pad.size());
+    }
+    return out.good();
+}
+
+int main(int argc, char** argv){
+    bool demo = argc >= 3 && std::string(argv[1]) == "--screenshot";
+    const char* demoPath = demo ? argv[2] : "";
     if(!glfwInit()){ std::fprintf(stderr,"GLFW init failed\n"); return 1; }
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR,3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR,3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    window=glfwCreateWindow(1100,700,"3D Shapes - keys 1-5 spawn, drag to rotate",nullptr,nullptr);
+    window=glfwCreateWindow(demo ? 1280 : 1100, demo ? 800 : 700,
+        "3D Shapes - keys 1-5 spawn, drag to rotate",nullptr,nullptr);
     if(!window){ std::fprintf(stderr,"Window creation failed (no display?)\n"); glfwTerminate(); return 1; }
     glfwMakeContextCurrent(window);
     glfwSetKeyCallback(window,keyCallback);
@@ -695,6 +755,41 @@ int main(){
     ground.upload();
     createTextures();
     resetLights();
+
+    if(demo){
+        buildDemoScene();
+        camYaw = 0.6; camPitch = 0.60; camDist = 14.0;
+        int w, h; glfwGetWindowSize(window, &w, &h);
+        glViewport(0, 0, w, h);
+        glClearColor(0.09f, 0.10f, 0.13f, 1.f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        Vec3 eye{ (float)(std::cos(camPitch)*std::cos(camYaw)*camDist),
+                  (float)(std::sin(camPitch)*camDist),
+                  (float)(std::cos(camPitch)*std::sin(camYaw)*camDist) };
+        Mat4 view = Mat4::lookAt(eye, {0,0,0}, {0,1,0});
+        Mat4 proj = Mat4::perspective(45, (float)w/h, 0.1f, 100.f);
+        ground.draw(shader, Mat4::identity(), view, proj, {0.18f,0.20f,0.24f}, 0, false, eye);
+        for(auto& s : shapes){
+            Mat4 model = Mat4::multiply(Mat4::translation(s.pos),
+                Mat4::multiply(Mat4::rotationY(s.rotY),
+                Mat4::multiply(Mat4::rotationX(s.rotX), Mat4::scaling(s.scale))));
+            s.mesh->draw(shader, model, view, proj, s.color, s.texture, s.texture>0, eye);
+        }
+        for(auto& l : lights){
+            if(!l.enabled) continue;
+            Mat4 model = Mat4::multiply(Mat4::translation(l.pos), Mat4::scaling(0.22f));
+            meshes[1]->draw(shader, model, view, proj, l.color, 0, false, eye);
+        }
+        std::vector<unsigned char> pixels((size_t)w * h * 3);
+        glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, pixels.data()); // must be before swap
+        glfwSwapBuffers(window);
+        bool ok = writeBMP(demoPath, w, h, pixels.data());
+        std::printf("Demo screenshot %s -> %s (%dx%d, %d shapes, %d lights)\n",
+                    ok ? "written" : "FAILED", demoPath, w, h, (int)shapes.size(), (int)lights.size());
+        ImGui_ImplOpenGL3_Shutdown(); ImGui_ImplGlfw_Shutdown(); ImGui::DestroyContext();
+        glfwTerminate();
+        return ok ? 0 : 1;
+    }
 
     spawn(0); // one cube so the window isn't empty
     std::printf("Keys 1-5: spawn  |  Left-drag shape: rotate  |  Drag background / right-drag: orbit  |  Wheel: zoom  |  Del: delete  |  C: clear  |  R: reset camera\n");

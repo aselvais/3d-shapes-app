@@ -13,6 +13,24 @@ A small C++ / OpenGL 3.3 (GLFW) app. Spawn primitive 3D shapes and rotate
 them with the mouse. Meshes (cube, sphere, cone, cylinder, pyramid) are
 generated in code — no model files, no GLM.
 
+## Screenshot
+
+![3D Shapes demo scene — 15 shapes, all 5 primitives and textures, 3 lights](docs/screenshot.png)
+
+*Demo scene: 15 shapes (cube, sphere, cone, cylinder, pyramid) with the
+Checkerboard, Brick, Wood, Stone and Neon Stripes textures, lit by a white
+key light, a warm orange light, and a blue fill light — the small spheres
+in the air mark each light's position.*
+
+Regenerate it with:
+
+```sh
+make
+./shapes --screenshot docs/screenshot.bmp
+sips -s format png docs/screenshot.bmp --out docs/screenshot.png
+rm docs/screenshot.bmp
+```
+
 ## Build & run
 
 ```sh
