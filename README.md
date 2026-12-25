@@ -1,5 +1,14 @@
 # 3D Shapes
 
+> **Built by:** `muse-glimmer-1.5:latest` (provider: `ollama-launch`) —
+> an AI model, via Hermes Agent.
+>
+> **Built and tested locally on:** MacBook Pro (Mac15,9), Apple M3 Max,
+> 64 GB RAM, running macOS 27.3.1 (build 26C91), Apple Silicon (`arm64`).
+>
+> **Purpose:** This project was made to test this new model — a
+> build-and-verify exercise in C++ / OpenGL development.
+
 A small C++ / OpenGL 3.3 (GLFW) app. Spawn primitive 3D shapes and rotate
 them with the mouse. Meshes (cube, sphere, cone, cylinder, pyramid) are
 generated in code — no model files, no GLM.
