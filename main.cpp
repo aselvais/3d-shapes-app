@@ -539,13 +539,14 @@ static void drawUI(){
     static bool first = true;
     if(first){ first = false;
         ImGui::SetNextWindowPos(ImVec2(12, 12), ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2(300, 0), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(ImVec2(340, 0), ImGuiCond_FirstUseEver);
     }
     ImGui::Begin("3D Shapes");
     ImGui::Text("Spawn a primitive:");
+    float bw = (ImGui::GetContentRegionAvail().x - 4*8) / 5; // 8px = default ItemSpacing.x between SameLine buttons
     for(int i=0;i<5;i++){
         ImGui::PushID(i);
-        if(ImGui::Button(kNames[i], ImVec2((300-8*2-4*4)/5, 0))) spawn(i);
+        if(ImGui::Button(kNames[i], ImVec2(bw, 0))) spawn(i);
         ImGui::PopID();
         if(i<4) ImGui::SameLine();
     }
@@ -566,10 +567,11 @@ static void drawUI(){
             ImGui::EndCombo();
         }
         // Same switch as buttons, current one highlighted.
+        bw = (ImGui::GetContentRegionAvail().x - 4*8) / 5;
         for(int i=0;i<5;i++){
             if(i==s.kind) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f,0.55f,0.95f,1.f));
             ImGui::PushID(100+i);
-            if(ImGui::Button(kNames[i], ImVec2((300-8*2-4*4)/5, 0))) switchPrimitive(i);
+            if(ImGui::Button(kNames[i], ImVec2(bw, 0))) switchPrimitive(i);
             ImGui::PopID();
             if(i==s.kind) ImGui::PopStyleColor();
             if(i<4) ImGui::SameLine();
@@ -593,7 +595,7 @@ static void drawUI(){
         ImGui::SliderFloat("Rotation Y", &s.rotY, -3.14159f, 3.14159f, "%.2f rad");
         ImGui::SliderFloat("Scale", &s.scale, 0.3f, 2.5f, "%.2f");
         float col[3] = {s.color.x, s.color.y, s.color.z};
-        if(ImGui::ColorPicker3("Color", col)) s.color = {col[0], col[1], col[2]};
+        if(ImGui::ColorEdit3("Color", col)) s.color = {col[0], col[1], col[2]};
         if(ImGui::Button("Duplicate")) duplicateSelected();
         ImGui::SameLine();
         if(ImGui::Button("Delete selected")) deleteSelected();
@@ -647,7 +649,7 @@ static void drawUI(){
         ImGui::SliderFloat("Position Y", &l.pos.y, -2.f, 8.f, "%.2f");
         ImGui::SliderFloat("Position Z", &l.pos.z, -8.f, 8.f, "%.2f");
         float lc[3] = {l.color.x, l.color.y, l.color.z};
-        if(ImGui::ColorPicker3("Light color", lc)) l.color = {lc[0], lc[1], lc[2]};
+        if(ImGui::ColorEdit3("Light color", lc)) l.color = {lc[0], lc[1], lc[2]};
     } else {
         ImGui::TextDisabled("No lights. Add one or reset.");
     }
@@ -721,13 +723,14 @@ static bool writeBMP(const char* path, int w, int h, const unsigned char* rgb){
 }
 
 int main(int argc, char** argv){
-    bool demo = argc >= 3 && std::string(argv[1]) == "--screenshot";
+    bool demoGui = argc >= 3 && std::string(argv[1]) == "--gui-screenshot";
+    bool demo = (argc >= 3 && std::string(argv[1]) == "--screenshot") || demoGui;
     const char* demoPath = demo ? argv[2] : "";
     if(!glfwInit()){ std::fprintf(stderr,"GLFW init failed\n"); return 1; }
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR,3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR,3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    window=glfwCreateWindow(demo ? 1280 : 1100, demo ? 800 : 700,
+    window=glfwCreateWindow(demo ? 1280 : 1100, demoGui ? 1000 : (demo ? 800 : 700),
         "3D Shapes - keys 1-5 spawn, drag to rotate",nullptr,nullptr);
     if(!window){ std::fprintf(stderr,"Window creation failed (no display?)\n"); glfwTerminate(); return 1; }
     glfwMakeContextCurrent(window);
@@ -759,6 +762,23 @@ int main(int argc, char** argv){
     if(demo){
         buildDemoScene();
         camYaw = 0.6; camPitch = 0.60; camDist = 14.0;
+        if(demoGui){
+            // Warmup frames: the panel auto-sizes on the 2nd frame, so a
+            // single NewFrame leaves it at title-bar height (35px).
+            for(int warm=0; warm<3; warm++){
+                ImGui_ImplOpenGL3_NewFrame();
+                ImGui_ImplGlfw_NewFrame();
+                ImGui::NewFrame();
+                drawUI();
+                ImGui::Render();
+                ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+                glfwSwapBuffers(window);
+            }
+            ImGui_ImplOpenGL3_NewFrame();
+            ImGui_ImplGlfw_NewFrame();
+            ImGui::NewFrame();
+            drawUI();
+        }
         int w, h; glfwGetWindowSize(window, &w, &h);
         glViewport(0, 0, w, h);
         glClearColor(0.09f, 0.10f, 0.13f, 1.f);
@@ -779,6 +799,10 @@ int main(int argc, char** argv){
             if(!l.enabled) continue;
             Mat4 model = Mat4::multiply(Mat4::translation(l.pos), Mat4::scaling(0.22f));
             meshes[1]->draw(shader, model, view, proj, l.color, 0, false, eye);
+        }
+        if(demoGui){
+            ImGui::Render();
+            ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         }
         std::vector<unsigned char> pixels((size_t)w * h * 3);
         glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, pixels.data()); // must be before swap

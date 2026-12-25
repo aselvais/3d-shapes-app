@@ -31,6 +31,23 @@ sips -s format png docs/screenshot.bmp --out docs/screenshot.png
 rm docs/screenshot.bmp
 ```
 
+## Screenshot with GUI
+
+![3D Shapes with the ImGui control panel open](docs/screenshot-gui.png)
+
+*The same demo scene with the GUI panel open: spawn buttons, primitive
+switcher, texture dropdown, sliders for position/rotation/scale, the shape
+list, and the Lights section (color, intensity, position).*
+
+Regenerate it with:
+
+```sh
+make
+./shapes --gui-screenshot docs/screenshot-gui.bmp
+sips -s format png docs/screenshot-gui.bmp --out docs/screenshot-gui.png
+rm docs/screenshot-gui.bmp
+```
+
 ## Build & run
 
 ```sh
