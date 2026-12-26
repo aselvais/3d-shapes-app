@@ -7,7 +7,7 @@ IMGUI_SRC = imgui/imgui.cpp imgui/imgui_draw.cpp imgui/imgui_tables.cpp imgui/im
 
 all: shapes
 
-shapes: main.cpp $(IMGUI_SRC) $(wildcard imgui/*.h imgui/backends/*.h)
+shapes: main.cpp gl_api.h shaders.h $(IMGUI_SRC) $(wildcard imgui/*.h imgui/backends/*.h)
 	$(CXX) $(CXXFLAGS) main.cpp $(IMGUI_SRC) -o shapes $(LDFLAGS)
 
 clean:

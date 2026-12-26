@@ -1,5 +1,6 @@
 # Build output
 /shapes
+/build/
 run.log
 imgui.ini
 
